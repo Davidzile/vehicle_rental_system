@@ -1,0 +1,152 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+// --- USER & AUTH ---
+model User {
+  id            String       @id 
+  name          String
+  phone         String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  role          String    @default("CUSTOMER")
+  
+  sessions      Session[]
+  accounts      Account[]
+  bookings      Booking[] // Your existing relation
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model Verification {
+  id         String    @id 
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime? @default(now())
+  updatedAt  DateTime? @updatedAt
+}
+
+// --- ASSET / VEHICLE ---
+model Asset {
+  id            String          @id // Manual or CUID String (As per your request)
+  name          String
+  category      String
+  status        AssetStatus     @default(Active)
+  fuel          Int             @default(100)
+  hours         Int             @default(0)
+  health        Int             @default(100)
+  location      String
+  priceDay      Float
+  lastUpdated   DateTime        @updatedAt
+
+  // The Specs - Flattened into the table for better querying, 
+  // or kept as JSON to match your Interface exactly.
+  specs         Json            // This maps to your AssetProps interface
+  
+  operator      Operator?       
+  bookings      Booking[]
+  inspections   InspectionLog[]
+}
+
+enum AssetStatus {
+  Active
+  Maintenance
+  Standby
+  Out_of_Service
+}
+
+// --- OPERATOR MANAGEMENT ---
+model Operator {
+  id              Int             @id @default(autoincrement())
+  name            String
+  badgeId         String          @unique
+  status          String          @default("OFF_DUTY")
+  
+  currentAssetId  String?         @unique 
+  currentAsset    Asset?          @relation(fields: [currentAssetId], references: [id], onDelete: SetNull)
+  
+  inspections     InspectionLog[]
+}
+
+// --- BOOKING & RESERVATION ---
+model Booking {
+  id            Int            @id @default(autoincrement()) // Auto-incrementing ID
+  bookingRef    String         @unique @default(cuid()) 
+  startDate     DateTime
+  endDate       DateTime
+  totalPrice    Float
+  status        String         @default("PENDING")
+  
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  assetId       String
+  asset         Asset          @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  
+  payment       Payment?
+}
+
+// --- FINANCIALS ---
+model Payment {
+  id            Int           @id @default(autoincrement()) // Auto-incrementing ID
+  amount        Float
+  network       String        
+  transactionId String        @unique
+  status        String        @default("PENDING")
+  
+  bookingId     Int           @unique
+  booking       Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+// --- LOGS ---
+model InspectionLog {
+  id            Int      @id @default(autoincrement()) // Auto-incrementing ID
+  assetId       String
+  asset         Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  
+  operatorId    Int
+  operator      Operator @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  
+  createdAt     DateTime @default(now())
+}
