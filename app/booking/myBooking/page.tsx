@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   Tractor,
   Calendar,
@@ -22,8 +22,8 @@ import { toast } from "sonner";
 type Booking = {
   id: number;
   bookingRef: string;
-  startDate: string;
-  endDate: string;
+  startDate: Date | string;
+  endDate: Date | string;
   totalPrice: number;
   status: string;
   asset: {
@@ -31,10 +31,8 @@ type Booking = {
     name?: string;
     category?: string;
     serial?: string;
-    specs?: {
-      hydraulic?: string;
-      engine?: string;
-    };
+    specs?: Record<string, unknown> | null;
+    [key: string]: unknown;
   };
 };
 
@@ -47,7 +45,7 @@ export default function MyBookingsPage() {
     const loadData = async () => {
       try {
         const result = await fetchBookingsAction();
-        setBookings(result ?? []);
+        setBookings((result ?? []) as unknown as Booking[]);
       } finally {
         setLoading(false);
       }
@@ -76,7 +74,7 @@ export default function MyBookingsPage() {
                 startTransition(async () => {
                   try {
                     const res = await exportReportAction();
-                    if (res?.content) {
+                    if (res.success) {
                       const blob = new Blob([res.content], { type: res.mimeType });
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement("a");
@@ -86,7 +84,7 @@ export default function MyBookingsPage() {
                       URL.revokeObjectURL(url);
                       toast.success("Report downloaded");
                     } else {
-                      toast.error("Failed to export report");
+                      toast.error(res.error ?? "Failed to export report");
                     }
                   } catch (err) {
                     console.error(err);
@@ -145,7 +143,8 @@ export default function MyBookingsPage() {
                           <div className="space-y-2">
                             <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
                               <Calendar size={14} className="text-orange-600" />
-                              {booking.startDate} {booking.endDate}
+                              {new Date(booking.startDate).toLocaleDateString()} &ndash;{" "}
+                              {new Date(booking.endDate).toLocaleDateString()}
                             </div>
                             <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
                               <MapPin size={14} className="text-orange-600" />
@@ -164,7 +163,7 @@ export default function MyBookingsPage() {
                                 Hydraulics
                               </p>
                               <p className="text-sm font-black italic">
-                                {booking.asset.specs?.hydraulic ?? "N/A"}
+                                {String(booking.asset.specs?.hydraulic ?? "N/A")}
                               </p>
                             </div>
                             <div>
@@ -172,7 +171,7 @@ export default function MyBookingsPage() {
                                 Engine
                               </p>
                               <p className="text-sm font-black italic text-green-600">
-                                {booking.asset.specs?.engine ?? "N/A"}
+                                {String(booking.asset.specs?.engine ?? "N/A")}
                               </p>
                             </div>
                           </div>

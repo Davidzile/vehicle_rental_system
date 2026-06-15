@@ -1,5 +1,5 @@
 "use client";
-import React, { useActionState, useTransition } from "react"; // Updated for React 19
+import React, { useActionState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,20 +9,24 @@ import Image from "next/image";
 import { signUpAction } from "@/app/actions/register";
 import { AlertCircle, Loader2 } from "lucide-react";
 import InputError from "@/components/InputError";
-import { toast } from "sonner"; // Added Sonner
 import Link from "next/link";
+import { useFormPersist } from "@/lib/useFormPersist";
 
 const RegisterPage = () => {
-  // useActionState is the new React 19 replacement for useFormState
   const [state, formAction] = useActionState(signUpAction, null);
   const [isPending, startTransition] = useTransition();
-  // Frontend-only validation check before hitting the server
+
+  const { values, set } = useFormPersist("vrs:register", {
+    name: "",
+    email: "",
+    phone: "",
+  });
+
   const handleFormSubmit = async (formData: FormData) => {
-    
     startTransition(() => {
       formAction(formData);
     });
-};
+  };
   return (
     <main className="min-h-screen flex items-center justify-center bg-zinc-50 p-4 md:p-8">
       <Card className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 overflow-hidden border-none shadow-2xl">
@@ -94,6 +98,8 @@ const RegisterPage = () => {
                   placeholder="David Leonard"
                   className={`bg-zinc-50 border-zinc-200 ${state?.errors?.name ? "border-red-500" : ""}`}
                   name="name"
+                  value={values.name}
+                  onChange={(e) => set({ name: e.target.value })}
                   disabled={isPending}
                 />
                 <InputError message={state?.errors?.name} />
@@ -106,6 +112,8 @@ const RegisterPage = () => {
                   name="email"
                   placeholder="user@creative.com"
                   className={`bg-zinc-50 border-zinc-200 ${state?.errors?.email ? "border-red-500" : ""}`}
+                  value={values.email}
+                  onChange={(e) => set({ email: e.target.value })}
                   disabled={isPending}
                 />
                 <InputError message={state?.errors?.email} />
@@ -121,6 +129,8 @@ const RegisterPage = () => {
                     className={`rounded-l-none bg-zinc-50 border-zinc-200 ${state?.errors?.phone ? "border-red-500" : ""}`}
                     placeholder="000-000-000"
                     name="phone"
+                    value={values.phone}
+                    onChange={(e) => set({ phone: e.target.value })}
                     disabled={isPending}
                   />
                 </div>

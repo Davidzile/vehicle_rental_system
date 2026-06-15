@@ -28,11 +28,10 @@ export async function GET() {
     if (!operatorRes.success) throw new Error('createOperatorAction failed');
 
     const inspectionRes = await saveInspectionAction({
-      assetId: assetRes.asset.id,
-      operatorId: operatorRes.operator.id,
+      assetId: assetRes.asset!.id,
+      operatorId: operatorRes.operator!.id,
       fuel: 80,
       hours: 5,
-      damageAssessment: 0,
     });
 
     return NextResponse.json({ assetRes, operatorRes, inspectionRes });

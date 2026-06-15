@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
+import { authClient } from "@/lib/auth-client";
 import { motion } from "framer-motion";
 import {
   Maximize2,
@@ -20,18 +21,18 @@ import { AspectRatio } from "@/components/ui/aspect-ratio";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { DateRangePicker } from "@/components/DateRangePicker";
-import Link from "next/link";
 import NavBar from "@/components/NavBar";
 import { fetchAssetByIdAction } from "@/app/actions/assets";
 
 export default function EquipmentDetail() {
   const params = useParams();
+  const router = useRouter();
   type Asset = {
     id: string;
     name: string;
     category?: string;
     status?: string;
-    specs?: Record<string, any> | null;
+    specs?: any;
     priceDay?: number;
   };
 
@@ -75,6 +76,15 @@ export default function EquipmentDetail() {
   const specs = asset.specs ?? {};
   const dailyRate = asset.priceDay ?? 850;
   const subtotal = dailyRate * 5;
+
+  const handleReserve = async () => {
+    const session = await authClient.getSession();
+    if (!session?.data?.user) {
+      router.push(`/auth/register?redirect=/vehicles/${asset.id}`);
+      return;
+    }
+    router.push(`/booking?vehicleId=${asset.id}`);
+  };
 
   return (
     <div>
@@ -257,13 +267,11 @@ export default function EquipmentDetail() {
                           ${subtotal.toFixed(2)}
                         </span>
                       </div>
-                      <Button className="w-full h-14 cursor-pointer bg-linear-to-r from-orange-950 to-orange-500 hover:scale-95 text-white font-black uppercase rounded-lg tracking-[0.2em] shadow-lg transition-transform active:scale-95">
-                        <Link
-                          href="/booking"
-                          className="flex flex-row items-center gap-4"
-                        >
-                          Reserve Machine <ChevronRight className="ml-2" />
-                        </Link>
+                      <Button
+                        onClick={handleReserve}
+                        className="w-full h-14 cursor-pointer bg-linear-to-r from-orange-950 to-orange-500 hover:scale-95 text-white font-black uppercase rounded-lg tracking-[0.2em] shadow-lg transition-transform active:scale-95 flex items-center gap-4"
+                      >
+                        Reserve Machine <ChevronRight className="ml-2" />
                       </Button>
                     </div>
                   </form>

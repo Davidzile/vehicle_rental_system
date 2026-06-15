@@ -11,16 +11,18 @@ import {
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { 
-  Fuel, 
-  Clock, 
-  MapPin, 
-  Save, 
-  HardHat, 
+import {
+  Fuel,
+  Clock,
+  MapPin,
+  Save,
+  HardHat,
   Lock,
-  AlertCircle 
+  AlertCircle,
+  Loader2
 } from 'lucide-react';
 import { cn } from "@/lib/utils";
+import { updateAssetTelemetryAction } from "@/app/actions/inspections";
 
 interface OperatorUpdateProps {
   asset: any;
@@ -30,19 +32,26 @@ interface OperatorUpdateProps {
 }
 
 export function OperatorUpdateModal({ asset, isOpen, onClose, onUpdate }: OperatorUpdateProps) {
-  // Local state for the daily log
   const [logs, setLogs] = useState({
     fuel: asset?.fuel || 0,
     hours: asset?.hours || 0,
     location: asset?.location || "",
   });
+  const [saving, setSaving] = useState(false);
 
   if (!asset) return null;
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    setSaving(true);
+    await updateAssetTelemetryAction(asset.id, {
+      fuel: logs.fuel,
+      hours: logs.hours,
+      location: logs.location,
+    });
+    setSaving(false);
     onUpdate(asset.id, {
       ...logs,
-      lastUpdated: new Date().toLocaleDateString('en-GB'), // Day/Month/Year
+      lastUpdated: new Date().toLocaleDateString('en-GB'),
     });
     onClose();
   };
@@ -129,9 +138,11 @@ export function OperatorUpdateModal({ asset, isOpen, onClose, onUpdate }: Operat
         <DialogFooter>
           <Button
             onClick={handleSave}
+            disabled={saving}
             className="w-full bg-slate-800 hover:bg-black rounded-lg text-white cursor-pointer font-black uppercase py-7 shadow-xl transition-all active:scale-95 gap-2 tracking-widest"
           >
-            <Save size={18} /> Commit Daily Records
+            {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
+            {saving ? "Saving..." : "Commit Daily Records"}
           </Button>
         </DialogFooter>
       </DialogContent>

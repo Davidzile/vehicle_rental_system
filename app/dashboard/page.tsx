@@ -2,40 +2,39 @@
 import React, { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AlertTriangle, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CountUp } from "@/components/CountUp";
 import { motion } from "framer-motion";
 import { RentalsChart } from "@/components/RentalsChart";
 import { RevenueMixChart } from "@/components/RevenuePie";
-import { fetchDashboardSummaryAction } from "@/app/actions/dashboard";
+import { fetchDashboardSummaryAction, fetchMaintenanceTasksAction } from "@/app/actions/dashboard";
+
+const PRIORITY_CONFIG: Record<string, { cls: string; label: string }> = {
+  CRITICAL: { cls: "bg-red-600 text-white",    label: "Critical" },
+  HIGH:     { cls: "bg-orange-500 text-white",  label: "High" },
+  MEDIUM:   { cls: "bg-yellow-500 text-white",  label: "Medium" },
+  LOW:      { cls: "bg-slate-400 text-white",   label: "Low" },
+};
 
 export default function FleetDashboard() {
   const [summary, setSummary] = useState<any>(null);
+  const [tasks, setTasks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      try {
-        const result = await fetchDashboardSummaryAction();
-        setSummary(result ?? null);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
+    Promise.all([fetchDashboardSummaryAction(), fetchMaintenanceTasksAction()])
+      .then(([s, t]) => {
+        setSummary(s ?? null);
+        setTasks(t as any[]);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
+  // Use 0 while loading so CountUp animates from 0 to real value (no NaN)
   const stats = summary ?? {
     totalAssets: 0,
     activeRentals: 0,
@@ -46,162 +45,144 @@ export default function FleetDashboard() {
 
   return (
     <div className="space-y-8">
-      {/* --- KPI STATS --- */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      {/* KPI STATS */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
         <StatsCard
           title="Active Rentals"
-          value={loading ? "..." : stats.activeRentals}
+          value={stats.activeRentals}
           sub="Active bookings"
           trend="+12% vs LY"
         />
         <StatsCard
           title="Maintenance"
-          value={loading ? "..." : stats.maintenanceAssets}
+          value={stats.maintenanceAssets}
           sub="Assets in service"
           color="text-red-600"
         />
         <StatsCard
           title="Revenue (MTD)"
-          value={loading ? "..." : `$${Number(stats.revenue).toLocaleString()}`}
+          value={`$${Number(stats.revenue).toLocaleString()}`}
           sub="Industrial Leading"
           color="text-green-600"
         />
         <StatsCard
-          title="Operator Utilization"
-          value={loading ? "..." : `${stats.operatorUtilization}%`}
-          sub="Assets assigned"
+          title="Utilization"
+          value={`${stats.operatorUtilization}%`}
+          sub="Operators on duty"
           trend="High Demand"
         />
       </div>
-      {/* CHARTS*/}
+
+      {/* CHARTS */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
-        <RentalsChart /> {/* Chaart1 2 columns */}
-        <RevenueMixChart /> {/* RevenuePie 1 column */}
+        <RentalsChart />
+        <RevenueMixChart />
       </div>
 
-      {/* --- MAINTENANCE TABLE --- */}
+      {/* MAINTENANCE TABLE */}
       <Card className="border-none shadow-sm overflow-hidden">
         <CardHeader className="bg-white border-b px-6 py-4 flex flex-row items-center justify-between">
           <CardTitle className="text-lg font-bold flex items-center gap-2">
             <AlertTriangle className="text-orange-600" size={20} />
-            Urgent Maintenance Tasks
+            Maintenance Tasks
+            {tasks.length > 0 && (
+              <span className="ml-2 text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
+                {tasks.length}
+              </span>
+            )}
           </CardTitle>
-          <Button
-            variant="link"
-            className="text-xs font-bold uppercase text-orange-600"
-          >
-            View All
-          </Button>
         </CardHeader>
         <CardContent className="p-0">
-          <Table>
-            <TableHeader className="bg-slate-50">
-              <TableRow>
-                <TableHead className="font-bold text-[10px] uppercase">
-                  Machine ID
-                </TableHead>
-                <TableHead className="font-bold text-[10px] uppercase">
-                  Category
-                </TableHead>
-                <TableHead className="font-bold text-[10px] uppercase">
-                  Issue Description
-                </TableHead>
-                <TableHead className="font-bold text-[10px] uppercase">
-                  Priority
-                </TableHead>
-                <TableHead className="text-right font-bold text-[10px] uppercase">
-                  Actions
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              <MaintenanceRow
-                id="CAT-980K-042"
-                cat="Construction"
-                issue="Hydraulic pressure drop"
-                priority="High"
-              />
-              <MaintenanceRow
-                id="JD-8RX-991"
-                cat="Agriculture"
-                issue="Engine sensor calibration"
-                priority="Medium"
-              />
-              <MaintenanceRow
-                id="KW-T880-109"
-                cat="Logistics"
-                issue="Brake lining wear"
-                priority="Critical"
-              />
-            </TableBody>
-          </Table>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-slate-50">
+                <TableRow>
+                  <TableHead className="font-bold text-[10px] uppercase">Machine</TableHead>
+                  <TableHead className="font-bold text-[10px] uppercase">Category</TableHead>
+                  <TableHead className="font-bold text-[10px] uppercase">Issue Description</TableHead>
+                  <TableHead className="font-bold text-[10px] uppercase">Operator</TableHead>
+                  <TableHead className="font-bold text-[10px] uppercase">Priority</TableHead>
+                  <TableHead className="font-bold text-[10px] uppercase text-right">Amount Needed</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-10 text-slate-400 font-bold text-sm uppercase">
+                      Loading...
+                    </TableCell>
+                  </TableRow>
+                ) : tasks.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-10">
+                      <Wrench size={32} className="mx-auto text-slate-200 mb-2" />
+                      <p className="text-slate-400 font-bold text-sm uppercase">No maintenance tasks reported</p>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  tasks.map((task) => (
+                    <TableRow key={task.id} className="hover:bg-slate-50 transition-colors">
+                      <TableCell className="font-bold text-slate-900 text-sm">
+                        {task.asset?.name}
+                        <p className="text-[10px] font-mono text-slate-400">{task.asset?.id}</p>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="bg-slate-100 font-bold text-[10px] uppercase">
+                          {task.asset?.category}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-slate-600 text-sm max-w-[220px]">
+                        <p className="line-clamp-2">{task.issueDescription}</p>
+                      </TableCell>
+                      <TableCell>
+                        <p className="font-bold text-sm">{task.operator?.name}</p>
+                        <p className="text-[10px] font-mono text-orange-600">{task.operator?.badgeId}</p>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          className={cn(
+                            "font-bold text-[10px] uppercase border-none",
+                            PRIORITY_CONFIG[task.priority]?.cls ?? "bg-slate-400 text-white"
+                          )}
+                        >
+                          {PRIORITY_CONFIG[task.priority]?.label ?? task.priority}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-black text-sm">
+                        {task.estimatedCost != null
+                          ? `$${Number(task.estimatedCost).toLocaleString()}`
+                          : <span className="text-slate-300 font-medium">—</span>}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
     </div>
   );
 }
 
-function StatsGrid() {
-  return (
-    <motion.div
-      initial={{ opacity: 0, x: 30 }}
-      whileInView={{ opacity: 1, x: 0 }}
-      viewport={{ once: false, amount: 0.4 }}
-      transition={{ duration: 1, ease: "easeInOut" }}
-      className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10"
-    >
-      <StatsCard
-        title="Active Rentals"
-        value={142}
-        sub="Truck: 45 | Agri: 38"
-        trend="+12% vs LY"
-      />
-      <StatsCard
-        title="Maintenance"
-        value={18}
-        sub="7 Critical Tasks"
-        color="text-red-600"
-      />
-      <StatsCard
-        title="Revenue (MTD)"
-        value="$428.5k"
-        sub="Industrial Leading"
-        color="text-orange-600"
-      />
-      <StatsCard title="Operators" value="94%" sub="5 Standby" />
-    </motion.div>
-  );
-}
-
-function StatsCard({
-  title,
-  value,
-  sub,
-  trend,
-  color = "text-slate-900",
-}: any) {
+function StatsCard({ title, value, sub, trend, color = "text-slate-900" }: any) {
   return (
     <motion.div>
       <Card className="border-none shadow-sm hover:shadow-md transition-shadow cursor-default bg-white dark:bg-slate-900">
-        <CardContent className="p-6">
-          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">
+        <CardContent className="p-4 sm:p-6">
+          <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 truncate">
             {title}
           </p>
-          <h3 className={cn("text-3xl font-black font-mono", color)}>
+          <h3 className={cn("text-2xl sm:text-3xl font-black font-mono", color)}>
             <CountUp value={value} />
           </h3>
-
-          <div className="flex items-center justify-between mt-4">
-            <p className="text-[10px] text-slate-500 font-medium">{sub}</p>
+          <div className="flex items-center justify-between mt-3 sm:mt-4 gap-1">
+            <p className="text-[9px] sm:text-[10px] text-slate-500 font-medium truncate">{sub}</p>
             {trend && (
-              <span className="text-[10px] font-bold text-orange-600">
-                {trend}
-              </span>
+              <span className="text-[9px] sm:text-[10px] font-bold text-orange-600 shrink-0">{trend}</span>
             )}
           </div>
-
-          {/* Progress Bar (Visual Polish) */}
-          <div className="h-1 w-full bg-slate-100 dark:bg-slate-800 rounded-full mt-4 overflow-hidden">
+          <div className="h-1 w-full bg-slate-100 dark:bg-slate-800 rounded-full mt-3 sm:mt-4 overflow-hidden">
             <motion.div
               initial={{ width: 0 }}
               animate={{ width: "70%" }}
@@ -212,37 +193,5 @@ function StatsCard({
         </CardContent>
       </Card>
     </motion.div>
-  );
-}
-
-function MaintenanceRow({ id, cat, issue, priority }: any) {
-  return (
-    <TableRow className="hover:bg-slate-50 transition-colors">
-      <TableCell className="font-bold text-slate-900">{id}</TableCell>
-      <TableCell>
-        <Badge
-          variant="outline"
-          className="bg-slate-100 font-bold text-[10px] uppercase"
-        >
-          {cat}
-        </Badge>
-      </TableCell>
-      <TableCell className="text-slate-600 text-sm">{issue}</TableCell>
-      <TableCell>
-        <Badge
-          className={cn(
-            "font-bold text-[10px] uppercase text-white border-none",
-            priority === "Critical" ? "bg-red-600" : "bg-orange-500",
-          )}
-        >
-          {priority}
-        </Badge>
-      </TableCell>
-      <TableCell className="text-right">
-        <Button size="sm" variant="ghost" className="text-orange-600 font-bold">
-          Edit
-        </Button>
-      </TableCell>
-    </TableRow>
   );
 }
